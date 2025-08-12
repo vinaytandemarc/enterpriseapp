@@ -6,36 +6,33 @@ import EditableCell from '../forms/EditableCell/EditableCell'
 import ActionButtons from '../forms/ActionButtons/ActionButtons'
 import Checkbox from '../ui/Checkbox/Checkbox'
 import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react'
-
-const DATA_TYPE_OPTIONS = [
-  { value: 'string', label: 'String' },
-  { value: 'number', label: 'Number' },
-  { value: 'integer', label: 'Integer' },
-  { value: 'float', label: 'Float' },
-  { value: 'boolean', label: 'Boolean' },
-  { value: 'date', label: 'Date' },
-  { value: 'email', label: 'Email' },
-]
+import { DESTINATION_FIELD_OPTIONS, SOURCE_FIELDS, DEFAULT_DESTINATION_BY_SOURCE, REQUIRED_SOURCES } from '../../utils/templateFieldOptions'
+import { useAuth } from '../hooks/useAuth'
+import { permissions } from '../../utils/permissions'
 
 const generateId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`)
 
 const createEmptyRow = () => ({
   id: generateId(),
   source: '',
-  defined: '',
+  destination: '',
   required: false,
-  dataType: '',
 })
 
 const ConfigureTemplatePage = () => {
   const navigate = useNavigate()
   const goBack = () => navigate(-1)
+  const { userRoles } = useAuth()
 
   // Table data and selection state
-  const [rows, setRows] = useState([
-    { id: generateId(), source: 'sourceField1', defined: 'First Name', required: true, dataType: 'string' },
-    { id: generateId(), source: 'sourceField2', defined: 'Email', required: true, dataType: 'email' },
-  ])
+  const [rows, setRows] = useState(
+    SOURCE_FIELDS.map((label) => ({
+      id: generateId(),
+      source: label,
+      destination: DEFAULT_DESTINATION_BY_SOURCE[label] || '',
+      required: REQUIRED_SOURCES.includes(label),
+    }))
+  )
   const [selectedRowIds, setSelectedRowIds] = useState({})
   const [isSaving, setIsSaving] = useState(false)
 
@@ -46,6 +43,7 @@ const ConfigureTemplatePage = () => {
   const isEditing = (rowId) => editingRowId === rowId
 
   const handleAddRow = () => {
+    if (!permissions.canEditConfigureMapping(userRoles)) return
     const newRow = createEmptyRow()
     setRows(prev => [newRow, ...prev])
     setEditingRowId(newRow.id)
@@ -53,6 +51,7 @@ const ConfigureTemplatePage = () => {
   }
 
   const handleStartEdit = (row) => {
+    if (!permissions.canEditConfigureMapping(userRoles)) return
     setEditingRowId(row.id)
     setEditingDraft({ ...row })
   }
@@ -63,6 +62,7 @@ const ConfigureTemplatePage = () => {
   }
 
   const handleSaveEdit = () => {
+    if (!permissions.canEditConfigureMapping(userRoles)) return
     if (!editingRowId) return
     setRows(prev => prev.map(r => (r.id === editingRowId ? { ...r, ...editingDraft } : r)))
     setEditingRowId(null)
@@ -70,6 +70,7 @@ const ConfigureTemplatePage = () => {
   }
 
   const handleDelete = (row) => {
+    if (!permissions.canDeleteConfigureMapping(userRoles)) return
     setRows(prev => prev.filter(r => r.id !== row.id))
     setSelectedRowIds(prev => {
       const next = { ...prev }
@@ -110,11 +111,10 @@ const ConfigureTemplatePage = () => {
   }
 
   const buildPayload = (rowsArg = rows) => {
-    const mappings = rowsArg.map(({ id, source, defined, required, dataType }) => ({
+    const mappings = rowsArg.map(({ id, source, destination, required }) => ({
       source,
-      defined,
+      destination,
       required: !!required,
-      dataType: dataType || 'string',
     }))
     return {
       templateConfig: {
@@ -150,10 +150,19 @@ const ConfigureTemplatePage = () => {
 
   const validateRows = (rowsArg = rows) => {
     if (rowsArg.length === 0) return false
-    return rowsArg.every(r => r.source && r.defined && (r.dataType && r.dataType.length > 0))
+    // Source must be present for all rows
+    // For required sources, destination must also be selected
+    return rowsArg.every(r => {
+      if (!r.source || r.source.length === 0) return false
+      if (REQUIRED_SOURCES.includes(r.source)) {
+        return !!r.destination
+      }
+      return true
+    })
   }
 
   const handleSave = async () => {
+    if (!permissions.canEditConfigureMapping(userRoles)) return
     // Merge any in-progress edits so the payload includes them
     const effectiveRows = editingRowId
       ? rows.map(r => (r.id === editingRowId ? { ...r, ...editingDraft } : r))
@@ -220,18 +229,19 @@ const ConfigureTemplatePage = () => {
       ),
     },
     {
-      id: 'defined',
-      header: 'Defined',
+      id: 'destination',
+      header: 'Destination',
       cell: ({ row }) => (
         isEditing(row.original.id) ? (
           <EditableCell
-            value={editingDraft.defined}
-            type="text"
-            columnId="defined"
+            value={editingDraft.destination}
+            type="select"
+            columnId="destination"
             onUpdate={handleDraftUpdate}
+            options={DESTINATION_FIELD_OPTIONS}
           />
         ) : (
-          <span className="min-w-[150px] inline-block">{row.original.defined || '-'}</span>
+          <span className="min-w-[150px] inline-block">{row.original.destination || '-'}</span>
         )
       ),
     },
@@ -251,28 +261,11 @@ const ConfigureTemplatePage = () => {
         )
       ),
     },
-    {
-      id: 'dataType',
-      header: 'Data Type',
-      cell: ({ row }) => (
-        isEditing(row.original.id) ? (
-          <EditableCell
-            value={editingDraft.dataType}
-            type="select"
-            columnId="dataType"
-            onUpdate={handleDraftUpdate}
-            options={DATA_TYPE_OPTIONS}
-          />
-        ) : (
-          <span className="min-w-[150px] inline-block">{row.original.dataType || '-'}</span>
-        )
-      ),
-    },
   ], [areAllSelected, selectedRowIds, editingRowId])
 
   const renderTopActions = (
     <div className="flex items-center gap-2">
-      <Button variant="primary" onClick={handleAddRow} className="flex items-center gap-2">
+      <Button variant="primary" onClick={handleAddRow} className="flex items-center gap-2" disabled={!permissions.canEditConfigureMapping(userRoles)}>
         <Plus className="w-4 h-4" />
         Add Row
       </Button>
@@ -280,7 +273,7 @@ const ConfigureTemplatePage = () => {
         variant="danger" 
         onClick={handleDeleteSelected} 
         className="flex items-center gap-2"
-        disabled={Object.values(selectedRowIds).every(v => !v)}
+        disabled={Object.values(selectedRowIds).every(v => !v) || !permissions.canDeleteConfigureMapping(userRoles)}
       >
         <Trash2 className="w-4 h-4" />
         Delete Selected
@@ -289,7 +282,7 @@ const ConfigureTemplatePage = () => {
         variant="success" 
         onClick={handleSave} 
         className="flex items-center gap-2"
-        disabled={isSaving || rows.length === 0}
+        disabled={isSaving || rows.length === 0 || !permissions.canEditConfigureMapping(userRoles)}
       >
         <Save className="w-4 h-4" />
         {isSaving ? 'Saving…' : 'Save'}
@@ -324,13 +317,13 @@ const ConfigureTemplatePage = () => {
           const rowItem = row.original
           const editing = isEditing(rowItem.id)
           return (
-            <ActionButtons
-              isEditing={editing}
-              onEdit={!editing ? () => handleStartEdit(rowItem) : undefined}
-              onDelete={() => handleDelete(rowItem)}
-              onSave={editing ? handleSaveEdit : undefined}
-              onCancel={editing ? handleCancelEdit : undefined}
-            />
+             <ActionButtons
+               isEditing={editing}
+               onEdit={!editing && permissions.canEditConfigureMapping(userRoles) ? () => handleStartEdit(rowItem) : undefined}
+               onDelete={permissions.canDeleteConfigureMapping(userRoles) ? () => handleDelete(rowItem) : undefined}
+               onSave={editing && permissions.canEditConfigureMapping(userRoles) ? handleSaveEdit : undefined}
+               onCancel={editing ? handleCancelEdit : undefined}
+             />
           )
         }}
       />

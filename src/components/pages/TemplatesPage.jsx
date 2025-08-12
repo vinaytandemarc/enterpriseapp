@@ -6,9 +6,12 @@ import ActionButtons from '../forms/ActionButtons/ActionButtons'
 import { Cog } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import EditTemplateModal from '../forms/EditTemplateModal'
+import { useAuth } from '../hooks/useAuth'
+import { permissions } from '../../utils/permissions'
 
 const TemplatesPage = () => {
   const navigate = useNavigate()
+  const { userRoles } = useAuth()
   const [templates, setTemplates] = useState([
     { id: 1, templateName: 'Project Review Template', createdBy: 'Rupa I', createdAt: '2024-01-20' },
     { id: 2, templateName: 'Employee Onboarding', createdBy: 'Alex M', createdAt: '2024-01-18' },
@@ -39,6 +42,7 @@ const TemplatesPage = () => {
   }
 
   const handleDeleteSelected = () => {
+    if (!permissions.canDeleteTemplate(userRoles)) return
     if (selected.length === 0) return
     if (!window.confirm(`Delete ${selected.length} selected template(s)?`)) return
     setTemplates((prev) => prev.filter((t) => !selected.includes(t.id)))
@@ -47,6 +51,7 @@ const TemplatesPage = () => {
   }
 
   const handleDeleteOne = (row) => {
+    if (!permissions.canDeleteTemplate(userRoles)) return
     if (!window.confirm(`Delete template "${row.original.templateName}"?`)) return
     setTemplates((prev) => prev.filter((t) => t.id !== row.original.id))
     setSelected((prev) => prev.filter((id) => id !== row.original.id))
@@ -54,6 +59,7 @@ const TemplatesPage = () => {
   }
 
   const handleEditOne = (row) => {
+    if (!permissions.canEditTemplate(userRoles)) return
     setEditingTemplate(row.original)
     setIsModalOpen(true)
   }
@@ -66,6 +72,7 @@ const TemplatesPage = () => {
   const [editingTemplate, setEditingTemplate] = useState(null)
 
   const handleCreate = () => {
+    if (!permissions.canCreateTemplate(userRoles)) return
     setEditingTemplate(null)
     setIsModalOpen(true)
   }
@@ -128,7 +135,7 @@ const TemplatesPage = () => {
           <h1 className="text-2xl font-bold text-gray-900">Templates</h1>
           <p className="mt-2 text-gray-600">Manage and organize your document templates</p>
         </div>
-        <Button onClick={handleCreate}>
+        <Button onClick={handleCreate} disabled={!permissions.canCreateTemplate(userRoles)}>
           Create New Template
         </Button>
       </div>
@@ -149,7 +156,7 @@ const TemplatesPage = () => {
           <Button
             variant="danger"
             onClick={handleDeleteSelected}
-            disabled={selected.length === 0}
+            disabled={selected.length === 0 || !permissions.canDeleteTemplate(userRoles)}
           >
             Delete Selected ({selected.length})
           </Button>
@@ -157,8 +164,8 @@ const TemplatesPage = () => {
         actionButtons={(row) => (
           <div className="flex items-center gap-2">
             <ActionButtons
-              onEdit={() => handleEditOne(row)}
-              onDelete={() => handleDeleteOne(row)}
+              onEdit={permissions.canEditTemplate(userRoles) ? () => handleEditOne(row) : undefined}
+              onDelete={permissions.canDeleteTemplate(userRoles) ? () => handleDeleteOne(row) : undefined}
             />
             {/* Settings / Configure icon */}
             <button

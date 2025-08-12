@@ -9,22 +9,23 @@ import Checkbox from '../ui/Checkbox'
 import ActionButtons from '../forms/ActionButtons/ActionButtons'
 import EditRecordModal from '../forms/EditRecordModal'
 import EditableCell from '../forms/EditableCell/EditableCell'
+import { useAuth } from '../hooks/useAuth'
+import { permissions } from '../../utils/permissions'
 import { 
-  fetchBatchRecords,
-  updateRecord,
-  deleteRecord,
-  deleteMultipleRecords,
   toggleRecordSelection,
   toggleSelectAll,
   clearSelection,
   clearError,
-  resetBatchDetails
+  resetBatchDetails,
+  setRecords
 } from '../store/slices/batchDetailsSlice'
+import { batchDummyRecords, batchDummyHeaders, headerIdMap } from '../../utils/batchDummyData'
 
 const ViewBatchDetailsPage = () => {
   const { batchId } = useParams()
   const navigate = useNavigate()
   const dispatch = useDispatch()
+  const { userRoles } = useAuth()
   
   const { 
     records, 
@@ -41,6 +42,7 @@ const ViewBatchDetailsPage = () => {
   const isEditing = (rowId) => editingRowId === rowId
 
   const handleStartInlineEdit = (record) => {
+    if (!permissions.canEditBatchRecords(userRoles)) return
     setEditingRowId(record.id)
     setEditingDraft({ ...record })
   }
@@ -55,6 +57,7 @@ const ViewBatchDetailsPage = () => {
   }
 
   const handleSaveInlineEdit = async (record) => {
+    if (!permissions.canEditBatchRecords(userRoles)) return
     try {
       const changes = {}
       Object.keys(editingDraft).forEach(key => {
@@ -68,7 +71,8 @@ const ViewBatchDetailsPage = () => {
       })
 
       if (Object.keys(changes).length > 0) {
-        await dispatch(updateRecord({ recordId: record.id, updateData: changes })).unwrap()
+        const updated = records.map(r => r.id === record.id ? { ...r, ...changes } : r)
+        dispatch(setRecords(updated))
       }
     } catch (error) {
       console.error('Failed to save inline edits:', error)
@@ -83,15 +87,25 @@ const ViewBatchDetailsPage = () => {
 
   // Fetch batch records on component mount
   useEffect(() => {
-    if (batchId) {
-      dispatch(fetchBatchRecords(batchId))
-    }
-    
+    // Load static dummy data instead of fetching from backend for this view
+    const recordsWithRowNumber = batchDummyRecords.map((r, idx) => ({
+      ...r,
+      rowNumber: idx + 1,
+      recordType: r.recordType || '',
+      processedAt: r.processedAt || '',
+      processedBy: r.processedBy || '',
+      createdDate: r.createdDate || '',
+      lastModified: r.lastModified || '',
+      sourceSystem: r.sourceSystem || '',
+      dataQualityScore: r.dataQualityScore || 0,
+    }))
+    dispatch(setRecords(recordsWithRowNumber))
+
     // Cleanup on unmount
     return () => {
       dispatch(resetBatchDetails())
     }
-  }, [dispatch, batchId])
+  }, [dispatch])
 
   // Handle back navigation
   const handleGoBack = () => {
@@ -118,35 +132,24 @@ const ViewBatchDetailsPage = () => {
   const handleModalSave = async (recordId, formData) => {
     try {
       const changes = {}
-      // Compare formData with original record to find changes
       const originalRecord = records.find(r => r.id === recordId)
-      
       Object.keys(formData).forEach(key => {
         const newValue = formData[key]
         const oldValue = originalRecord[key]
-        
-        // Convert both to strings for comparison to handle type differences
         const newValueStr = String(newValue || '').trim()
         const oldValueStr = String(oldValue || '').trim()
-        
         if (newValueStr !== oldValueStr) {
           changes[key] = newValue
         }
       })
 
-      console.log('Changes detected:', changes) // Debug log
-
       if (Object.keys(changes).length > 0) {
-        await dispatch(updateRecord({ 
-          recordId: recordId, 
-          updateData: changes 
-        })).unwrap()
-      } else {
-        console.log('No changes detected, skipping update')
+        const updated = records.map(r => r.id === recordId ? { ...r, ...changes } : r)
+        dispatch(setRecords(updated))
       }
     } catch (error) {
       console.error('Failed to save record via modal:', error)
-      throw error // Re-throw to let modal handle the error
+      throw error
     }
   }
 
@@ -161,9 +164,11 @@ const ViewBatchDetailsPage = () => {
 
   // Handle single record delete
   const handleDeleteRecord = async (record) => {
-    if (window.confirm(`Are you sure you want to delete record ${record.rowNumber}?`)) {
+    if (!permissions.canDeleteBatchRecords(userRoles)) return
+    if (window.confirm(`Are you sure you want to delete record ${record.bookingResNumber || record.firstName1}?`)) {
       try {
-        await dispatch(deleteRecord(record.id)).unwrap()
+        const updated = records.filter(r => r.id !== record.id)
+        dispatch(setRecords(updated))
       } catch (error) {
         console.error('Failed to delete record:', error)
       }
@@ -172,6 +177,7 @@ const ViewBatchDetailsPage = () => {
 
   // Handle bulk delete
   const handleBulkDelete = async () => {
+    if (!permissions.canDeleteBatchRecords(userRoles)) return
     if (selectedRecords.length === 0) {
       alert('Please select records to delete')
       return
@@ -179,9 +185,9 @@ const ViewBatchDetailsPage = () => {
 
     if (window.confirm(`Are you sure you want to delete ${selectedRecords.length} selected records?`)) {
       try {
-        await dispatch(deleteMultipleRecords(selectedRecords)).unwrap()
+        const updated = records.filter(r => !selectedRecords.includes(r.id))
+        dispatch(setRecords(updated))
         dispatch(clearSelection())
-        
       } catch (error) {
         console.error('Failed to delete records:', error)
       }
@@ -219,67 +225,29 @@ const ViewBatchDetailsPage = () => {
         />
       ),
     },
-    {
-      id: 'rowNumber',
-      header: 'Row #',
-      accessorKey: 'rowNumber',
-      cell: (info) => (
-        <span className="text-sm font-medium text-gray-900">
-          {info.getValue()}
-        </span>
-      )
-    },
-    {
-      id: 'recordType',
-      header: 'Record Type',
-      accessorKey: 'recordType',
-      cell: ({ row, getValue }) => (
-        isEditing(row.original.id) ? (
-          <EditableCell
-            value={editingDraft.recordType}
-            type="text"
-            columnId="recordType"
-            onUpdate={handleInlineDraftUpdate}
-          />
-        ) : (
-          <span className="text-sm text-gray-900">{getValue()}</span>
+    // Dynamic data columns derived from provided header row
+    ...batchDummyHeaders.map(label => {
+      const accessorKey = headerIdMap[label]
+      const dateFields = new Set(['appDate', 'departDate', 'returnDate', 'initDepositDate'])
+      const isDateField = dateFields.has(accessorKey)
+      return {
+        id: accessorKey,
+        header: label,
+        accessorKey,
+        cell: ({ row, getValue }) => (
+          isEditing(row.original.id) ? (
+            <EditableCell
+              value={editingDraft[accessorKey]}
+              type={isDateField ? 'date' : 'text'}
+              columnId={accessorKey}
+              onUpdate={handleInlineDraftUpdate}
+            />
+          ) : (
+            <span className="text-sm text-gray-900">{getValue()}</span>
+          )
         )
-      )
-    },
-    {
-      id: 'processedAt',
-      header: 'Processed At',
-      accessorKey: 'processedAt',
-      cell: ({ row, getValue }) => (
-        isEditing(row.original.id) ? (
-          <EditableCell
-            value={editingDraft.processedAt}
-            type="date"
-            columnId="processedAt"
-            onUpdate={handleInlineDraftUpdate}
-          />
-        ) : (
-          <span className="text-xs text-gray-500">{getValue()}</span>
-        )
-      )
-    },
-    {
-      id: 'processedBy',
-      header: 'Processed By',
-      accessorKey: 'processedBy',
-      cell: ({ row, getValue }) => (
-        isEditing(row.original.id) ? (
-          <EditableCell
-            value={editingDraft.processedBy}
-            type="text"
-            columnId="processedBy"
-            onUpdate={handleInlineDraftUpdate}
-          />
-        ) : (
-          <span className="text-sm text-gray-700">{getValue()}</span>
-        )
-      )
-    },
+      }
+    }),
     {
       id: 'status',
       header: 'Status',
@@ -314,63 +282,6 @@ const ViewBatchDetailsPage = () => {
           </div>
         ) : (
           <span className="text-xs text-gray-400">-</span>
-        )
-      }
-    },
-    {
-      id: 'createdDate',
-      header: 'Created Date',
-      accessorKey: 'createdDate',
-      cell: (info) => {
-        return (
-          <span className="text-xs text-gray-600">
-            {info.getValue() || '-'}
-          </span>
-        )
-      }
-    },
-    {
-      id: 'lastModified',
-      header: 'Last Modified',
-      accessorKey: 'lastModified',
-      cell: (info) => (
-        <span className="text-xs text-gray-500">
-          {info.getValue() || '-'}
-        </span>
-      )
-    },
-    {
-      id: 'sourceSystem',
-      header: 'Source System',
-      accessorKey: 'sourceSystem',
-      cell: (info) => {
-        return (
-          <div className="flex items-center">
-            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-              {info.getValue() || 'Unknown'}
-            </span>
-          </div>
-        )
-      }
-    },
-    {
-      id: 'dataQualityScore',
-      header: 'Quality Score',
-      accessorKey: 'dataQualityScore',
-      cell: (info) => {
-        const score = info.getValue() || 0
-        const getScoreColor = (score) => {
-          if (score >= 80) return 'text-green-600 bg-green-100'
-          if (score >= 60) return 'text-yellow-600 bg-yellow-100'
-          return 'text-red-600 bg-red-100'
-        }
-        
-        return (
-          <div className="flex items-center">
-            <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getScoreColor(score)}`}>
-              {score}%
-            </span>
-          </div>
         )
       }
     },
@@ -464,7 +375,7 @@ const ViewBatchDetailsPage = () => {
           <Button
             variant="danger"
             onClick={handleBulkDelete}
-            disabled={selectedRecords.length === 0}
+            disabled={selectedRecords.length === 0 || !permissions.canDeleteBatchRecords(userRoles)}
             className="flex items-center space-x-2"
           >
             <Trash2 className="h-4 w-4" />
@@ -477,10 +388,10 @@ const ViewBatchDetailsPage = () => {
           return (
             <ActionButtons
               isEditing={editing}
-              onEdit={!editing ? () => handleStartInlineEdit(r) : undefined}
-              onModalEdit={!editing ? () => handleModalEdit(r) : undefined}
-              onDelete={() => handleDeleteRecord(r)}
-              onSave={editing ? () => handleSaveInlineEdit(r) : undefined}
+              onEdit={!editing && permissions.canEditBatchRecords(userRoles) ? () => handleStartInlineEdit(r) : undefined}
+              onModalEdit={!editing && permissions.canEditBatchRecords(userRoles) ? () => handleModalEdit(r) : undefined}
+              onDelete={permissions.canDeleteBatchRecords(userRoles) ? () => handleDeleteRecord(r) : undefined}
+              onSave={editing && permissions.canEditBatchRecords(userRoles) ? () => handleSaveInlineEdit(r) : undefined}
               onCancel={editing ? handleCancelInlineEdit : undefined}
             />
           )

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Input from '../../ui/Input/Input';
 import Select from '../../ui/Select/Select';
 import Checkbox from '../../ui/Checkbox/Checkbox';
+import { toInputDateValue, fromInputDateValue } from '../../../utils/dateUtils';
 
 const EditableCell = ({ 
   value, 
@@ -81,17 +82,23 @@ const EditableCell = ({
         </div>
       );
 
-    case 'date':
+    case 'date': {
+      const inputValue = toInputDateValue(localValue) || localValue || ''
       return (
         <div className={containerClasses}>
           <Input
             type="date"
-            value={localValue}
-            onChange={handleInputChange}
+            value={inputValue}
+            onChange={(e) => {
+              const isoVal = e.target.value
+              const displayVal = fromInputDateValue(isoVal) || isoVal
+              handleChange(displayVal)
+            }}
             size="sm"
           />
         </div>
       );
+    }
 
     default: // text
       return (

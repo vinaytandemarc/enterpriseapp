@@ -109,6 +109,14 @@ const batchDetailsSlice = createSlice({
   name: 'batchDetails',
   initialState,
   reducers: {
+    // Initialize/replace records with a provided array (used for static/dummy data)
+    setRecords: (state, action) => {
+      state.records = Array.isArray(action.payload) ? action.payload : []
+      state.selectedRecords = []
+      state.editedRecords = {}
+      state.isSelectAll = false
+      state.error = null
+    },
     // Selection management
     toggleRecordSelection: (state, action) => {
       const recordId = action.payload
@@ -310,6 +318,7 @@ const batchDetailsSlice = createSlice({
 
 // Export actions
 export const { 
+  setRecords,
   toggleRecordSelection, 
   toggleSelectAll, 
   clearSelection,

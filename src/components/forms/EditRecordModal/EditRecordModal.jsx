@@ -4,6 +4,7 @@ import Modal from '../../ui/Modal';
 import Button from '../../ui/Button';
 import Input from '../../ui/Input';
 import Select from '../../ui/Select';
+import { toInputDateValue, fromInputDateValue } from '../../../utils/dateUtils';
 
 const EditRecordModal = ({ 
   isOpen, 
@@ -19,18 +20,39 @@ const EditRecordModal = ({
   useEffect(() => {
     if (record) {
       setFormData({
-        recordType: record.recordType || '',
-        processedBy: record.processedBy || '',
+        // Status & Notes
         status: record.status || '',
-        createdDate: record.createdDate || '',
-        sourceSystem: record.sourceSystem || '',
-        dataQualityScore: record.dataQualityScore || '',
+        errorMessage: record.errorMessage || '',
         comments: record.comments || '',
-        // Add other editable fields
-        firstName: record.firstName || '',
-        lastName: record.lastName || '',
-        email: record.email || '',
-        department: record.department || ''
+        
+        // Basic Information
+        firstName1: record.firstName1 || '',
+        lastName1: record.lastName1 || '',
+        emailAddress: record.emailAddress || '',
+        homePhone: record.homePhone || '',
+        
+        // Address
+        addr1: record.addr1 || '',
+        addr2: record.addr2 || '',
+        city: record.city || '',
+        state: record.state || '',
+        postalCode: record.postalCode || '',
+        
+        // Booking & Travel
+        action: record.action || '',
+        bookingResNumber: record.bookingResNumber || '',
+        appDate: record.appDate || '',
+        departDate: record.departDate || '',
+        returnDate: record.returnDate || '',
+        
+        // Financials
+        tripCost: record.tripCost || '',
+        grossPremium: record.grossPremium || '',
+        netPremium: record.netPremium || '',
+        product: record.product || '',
+        
+        // Initial deposit
+        initDepositDate: record.initDepositDate || '',
       });
     }
   }, [record]);
@@ -61,13 +83,7 @@ const EditRecordModal = ({
     onClose();
   };
 
-  const sourceSystemOptions = [
-    { value: 'CRM', label: 'CRM System' },
-    { value: 'ERP', label: 'ERP System' },
-    { value: 'Legacy', label: 'Legacy System' },
-    { value: 'API', label: 'API Import' },
-    { value: 'Manual', label: 'Manual Entry' }
-  ];
+  // No extra options needed for this modal beyond statusOptions
 
   return (
     <Modal
@@ -77,92 +93,12 @@ const EditRecordModal = ({
       size="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Basic Information Section */}
+        {/* Status & Notes */}
         <div>
-          <h4 className="text-sm font-medium text-gray-900 mb-4">Basic Information</h4>
+          <h4 className="text-sm font-medium text-gray-900 mb-4">Status & Notes</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                First Name
-              </label>
-              <Input
-                type="text"
-                value={formData.firstName || ''}
-                onChange={(e) => handleInputChange('firstName', e.target.value)}
-                placeholder="Enter first name"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Last Name
-              </label>
-              <Input
-                type="text"
-                value={formData.lastName || ''}
-                onChange={(e) => handleInputChange('lastName', e.target.value)}
-                placeholder="Enter last name"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Email
-              </label>
-              <Input
-                type="email"
-                value={formData.email || ''}
-                onChange={(e) => handleInputChange('email', e.target.value)}
-                placeholder="Enter email address"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Department
-              </label>
-              <Input
-                type="text"
-                value={formData.department || ''}
-                onChange={(e) => handleInputChange('department', e.target.value)}
-                placeholder="Enter department"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Processing Information Section */}
-        <div>
-          <h4 className="text-sm font-medium text-gray-900 mb-4">Processing Information</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Record Type
-              </label>
-              <Input
-                type="text"
-                value={formData.recordType || ''}
-                onChange={(e) => handleInputChange('recordType', e.target.value)}
-                placeholder="Enter record type"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Processed By
-              </label>
-              <Input
-                type="text"
-                value={formData.processedBy || ''}
-                onChange={(e) => handleInputChange('processedBy', e.target.value)}
-                placeholder="Enter processor name"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Status
-              </label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
               <Select
                 value={formData.status || ''}
                 onChange={(e) => handleInputChange('status', e.target.value)}
@@ -170,59 +106,18 @@ const EditRecordModal = ({
                 placeholder="Select status"
               />
             </div>
-            
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Created Date
-              </label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Error Message</label>
               <Input
-                type="date"
-                value={formData.createdDate || ''}
-                onChange={(e) => handleInputChange('createdDate', e.target.value)}
+                type="text"
+                value={formData.errorMessage || ''}
+                onChange={(e) => handleInputChange('errorMessage', e.target.value)}
+                placeholder="Enter error message"
               />
             </div>
           </div>
-        </div>
-
-        {/* Data Quality Section */}
-        <div>
-          <h4 className="text-sm font-medium text-gray-900 mb-4">Data Quality</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Source System
-              </label>
-              <Select
-                value={formData.sourceSystem || ''}
-                onChange={(e) => handleInputChange('sourceSystem', e.target.value)}
-                options={sourceSystemOptions}
-                placeholder="Select source system"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Data Quality Score (%)
-              </label>
-              <Input
-                type="number"
-                min="0"
-                max="100"
-                value={formData.dataQualityScore || ''}
-                onChange={(e) => handleInputChange('dataQualityScore', e.target.value)}
-                placeholder="Enter score (0-100)"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Comments Section */}
-        <div>
-          <h4 className="text-sm font-medium text-gray-900 mb-4">Additional Information</h4>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Comments/Notes
-            </label>
+          <div className="mt-4">
+            <label className="block text-sm font-medium text-gray-700 mb-1">Comments/Notes</label>
             <textarea
               rows={3}
               value={formData.comments || ''}
@@ -230,6 +125,201 @@ const EditRecordModal = ({
               placeholder="Enter comments or notes..."
               className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
             />
+          </div>
+        </div>
+
+        {/* Basic Information */}
+        <div>
+          <h4 className="text-sm font-medium text-gray-900 mb-4">Basic Information</h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+              <Input
+                type="text"
+                value={formData.firstName1 || ''}
+                onChange={(e) => handleInputChange('firstName1', e.target.value)}
+                placeholder="Enter first name"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+              <Input
+                type="text"
+                value={formData.lastName1 || ''}
+                onChange={(e) => handleInputChange('lastName1', e.target.value)}
+                placeholder="Enter last name"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">E-mail Address</label>
+              <Input
+                type="email"
+                value={formData.emailAddress || ''}
+                onChange={(e) => handleInputChange('emailAddress', e.target.value)}
+                placeholder="Enter email address"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Home Phone</label>
+              <Input
+                type="text"
+                value={formData.homePhone || ''}
+                onChange={(e) => handleInputChange('homePhone', e.target.value)}
+                placeholder="Enter phone number"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Address */}
+        <div>
+          <h4 className="text-sm font-medium text-gray-900 mb-4">Address</h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Addr. 1</label>
+              <Input
+                type="text"
+                value={formData.addr1 || ''}
+                onChange={(e) => handleInputChange('addr1', e.target.value)}
+                placeholder="Address line 1"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Addr. 2</label>
+              <Input
+                type="text"
+                value={formData.addr2 || ''}
+                onChange={(e) => handleInputChange('addr2', e.target.value)}
+                placeholder="Address line 2"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">City</label>
+              <Input
+                type="text"
+                value={formData.city || ''}
+                onChange={(e) => handleInputChange('city', e.target.value)}
+                placeholder="City"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">State</label>
+              <Input
+                type="text"
+                value={formData.state || ''}
+                onChange={(e) => handleInputChange('state', e.target.value)}
+                placeholder="State"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Postal Code</label>
+              <Input
+                type="text"
+                value={formData.postalCode || ''}
+                onChange={(e) => handleInputChange('postalCode', e.target.value)}
+                placeholder="Postal Code"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Booking & Travel */}
+        <div>
+          <h4 className="text-sm font-medium text-gray-900 mb-4">Booking & Travel</h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Action</label>
+              <Input
+                type="text"
+                value={formData.action || ''}
+                onChange={(e) => handleInputChange('action', e.target.value)}
+                placeholder="Action"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Booking Res #</label>
+              <Input
+                type="text"
+                value={formData.bookingResNumber || ''}
+                onChange={(e) => handleInputChange('bookingResNumber', e.target.value)}
+                placeholder="RES-#####"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">App. Date</label>
+              <Input
+                type="date"
+                value={toInputDateValue(formData.appDate) || ''}
+                onChange={(e) => handleInputChange('appDate', fromInputDateValue(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Depart Date</label>
+              <Input
+                type="date"
+                value={toInputDateValue(formData.departDate) || ''}
+                onChange={(e) => handleInputChange('departDate', fromInputDateValue(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Return Date</label>
+              <Input
+                type="date"
+                value={toInputDateValue(formData.returnDate) || ''}
+                onChange={(e) => handleInputChange('returnDate', fromInputDateValue(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Init. Deposit Date</label>
+              <Input
+                type="date"
+                value={toInputDateValue(formData.initDepositDate) || ''}
+                onChange={(e) => handleInputChange('initDepositDate', fromInputDateValue(e.target.value))}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Financials */}
+        <div>
+          <h4 className="text-sm font-medium text-gray-900 mb-4">Financials</h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Trip Cost</label>
+              <Input
+                type="text"
+                value={formData.tripCost || ''}
+                onChange={(e) => handleInputChange('tripCost', e.target.value)}
+                placeholder="$0.00"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Gross Premium</label>
+              <Input
+                type="text"
+                value={formData.grossPremium || ''}
+                onChange={(e) => handleInputChange('grossPremium', e.target.value)}
+                placeholder="$0.00"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Net Premium</label>
+              <Input
+                type="text"
+                value={formData.netPremium || ''}
+                onChange={(e) => handleInputChange('netPremium', e.target.value)}
+                placeholder="$0.00"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Product</label>
+              <Input
+                type="text"
+                value={formData.product || ''}
+                onChange={(e) => handleInputChange('product', e.target.value)}
+                placeholder="Product Code"
+              />
+            </div>
           </div>
         </div>
 

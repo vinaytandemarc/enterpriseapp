@@ -83,12 +83,12 @@ const LoginPage = () => {
             Sign in to Enterprise
           </h2>
           <p className="mt-2 text-center text-sm text-gray-600">
-            Enter any email address to continue
+            Click the below button to login using AzureAD
           </p>
         </div>
         
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="space-y-4">
+          {/* <div className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700">
                 Email address
@@ -124,7 +124,7 @@ const LoginPage = () => {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-          </div>
+          </div> */}
 
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
@@ -133,19 +133,19 @@ const LoginPage = () => {
           )}
 
           <div className="space-y-4">
-            <Button
+            {/* <Button
               type="submit"
               className="w-full"
               disabled={loading}
             >
               {loading ? 'Signing in...' : 'Sign in'}
-            </Button>
+            </Button> */}
 
-            <div className="flex items-center">
+            {/* <div className="flex items-center">
               <div className="flex-grow h-px bg-gray-200" />
               <span className="px-3 text-xs uppercase tracking-wide text-gray-500">OR</span>
               <div className="flex-grow h-px bg-gray-200" />
-            </div>
+            </div> */}
 
             <Button
               type="button"

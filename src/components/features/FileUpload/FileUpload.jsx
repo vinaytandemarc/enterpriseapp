@@ -1,6 +1,7 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { Upload, FileText, AlertCircle, CheckCircle, X } from 'lucide-react'
 import Button from '../../ui/Button'
+import Modal from '../../ui/Modal'
 import { validateFile, uploadFileMock } from '../../services/fileUploadService'
 
 const FileUpload = () => {
@@ -8,6 +9,9 @@ const FileUpload = () => {
   const [files, setFiles] = useState([])
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState({})
+  const [showSuccessModal, setShowSuccessModal] = useState(false)
+  const [lastUploadedFile, setLastUploadedFile] = useState(null)
+  const fileInputRef = useRef(null)
 
   // Handle drag events
   const handleDrag = useCallback((e) => {
@@ -33,20 +37,21 @@ const FileUpload = () => {
 
   // Handle file selection
   const handleFiles = (fileList) => {
-    const incoming = Array.from(fileList).map((file) => {
-      const { valid, error } = validateFile(file)
-      return {
-        id: Date.now() + Math.random(),
-        file,
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        status: valid ? 'pending' : 'error',
-        progress: 0,
-        error: valid ? null : error,
-      }
-    })
-    setFiles((prev) => [...prev, ...incoming])
+    const file = fileList && fileList[0]
+    if (!file) return
+    const { valid, error } = validateFile(file)
+    const incoming = {
+      id: Date.now() + Math.random(),
+      file,
+      name: file.name,
+      size: file.size,
+      type: file.type,
+      status: valid ? 'pending' : 'error',
+      progress: 0,
+      error: valid ? null : error,
+    }
+    // Only one file at a time: replace any existing selection
+    setFiles([incoming])
   }
 
   // Simulate file upload
@@ -61,7 +66,13 @@ const FileUpload = () => {
       })
 
       if (res?.success) {
-        setFiles((prev) => prev.map((f) => (f.id === fileInfo.id ? { ...f, status: 'success' } : f)))
+        // Capture uploaded file info for modal display
+        setLastUploadedFile({ name: fileInfo.name, size: fileInfo.size })
+        setShowSuccessModal(true)
+        // Clear current selection automatically
+        setFiles([])
+        setUploadProgress({})
+        if (fileInputRef.current) fileInputRef.current.value = null
       } else {
         throw new Error(res?.error || 'Upload failed')
       }
@@ -142,22 +153,22 @@ const FileUpload = () => {
       >
         <Upload className="mx-auto h-12 w-12 text-gray-400 mb-4" />
         <h3 className="text-lg font-medium text-gray-900 mb-2">
-          Drop files here or click to browse
+          Drop file here or click to browse
         </h3>
         <p className="text-gray-500 mb-4">
-          Supports CSV and Excel files up to 10MB
+          Only one file. Supports CSV and Excel up to 25MB
         </p>
         
         <input
           type="file"
-          multiple
           accept=".csv,.xlsx,.xls"
           onChange={(e) => handleFiles(e.target.files)}
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          ref={fileInputRef}
         />
         
         <Button variant="outline">
-          Select Files
+          Select File
         </Button>
       </div>
 
@@ -166,7 +177,7 @@ const FileUpload = () => {
         <div className="bg-white border border-gray-200 rounded-lg">
           <div className="px-4 py-3 border-b border-gray-200 flex justify-between items-center">
             <h3 className="text-lg font-medium text-gray-900">
-              Files ({files.length})
+              Selected File
             </h3>
             <div className="flex space-x-2">
               <Button
@@ -175,14 +186,14 @@ const FileUpload = () => {
                 onClick={() => setFiles([])}
                 disabled={uploading}
               >
-                Clear All
+                Clear
               </Button>
               <Button
                 onClick={handleUploadAll}
-                disabled={uploading || files.every(f => f.status !== 'pending')}
+                disabled={uploading || files.length === 0 || files[0].status !== 'pending'}
                 size="sm"
               >
-                {uploading ? 'Uploading...' : 'Upload All'}
+                {uploading ? 'Uploading...' : 'Upload'}
               </Button>
             </div>
           </div>
@@ -234,36 +245,28 @@ const FileUpload = () => {
         </div>
       )}
 
-      {/* Upload Summary */}
-      {files.length > 0 && (
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-          <h4 className="text-sm font-medium text-gray-900 mb-2">Summary</h4>
-          <div className="grid grid-cols-4 gap-4 text-sm">
+      {/* Success Modal */}
+      <Modal
+        isOpen={showSuccessModal}
+        onClose={() => setShowSuccessModal(false)}
+        title="Upload Successful"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <div className="flex items-center space-x-3">
+            <CheckCircle className="h-6 w-6 text-green-600" />
             <div>
-              <span className="text-gray-500">Total:</span>
-              <span className="ml-1 font-medium">{files.length}</span>
-            </div>
-            <div>
-              <span className="text-gray-500">Pending:</span>
-              <span className="ml-1 font-medium text-yellow-600">
-                {files.filter(f => f.status === 'pending').length}
-              </span>
-            </div>
-            <div>
-              <span className="text-gray-500">Success:</span>
-              <span className="ml-1 font-medium text-green-600">
-                {files.filter(f => f.status === 'success').length}
-              </span>
-            </div>
-            <div>
-              <span className="text-gray-500">Failed:</span>
-              <span className="ml-1 font-medium text-red-600">
-                {files.filter(f => f.status === 'error').length}
-              </span>
+              <p className="text-sm text-gray-900">Your file has been uploaded successfully.</p>
+              {lastUploadedFile && (
+                <p className="text-xs text-gray-500 mt-1">{lastUploadedFile.name} — {formatFileSize(lastUploadedFile.size)}</p>
+              )}
             </div>
           </div>
+          <div className="flex justify-end">
+            <Button onClick={() => { setShowSuccessModal(false); setLastUploadedFile(null) }}>OK</Button>
+          </div>
         </div>
-      )}
+      </Modal>
     </div>
   )
 }
